@@ -1,5 +1,6 @@
 // A thrown ball's height over time, drawn as straight segments.
 // The end points are fixed on the ground; the reader drags the ones between.
+// Bars underneath show what each time slice adds to the action.
 
 const MASS = 1;        // kg
 const GRAVITY = 9.8;   // m/s²
@@ -7,21 +8,37 @@ const DURATION = 2;    // s
 const MAX_HEIGHT = 10; // m, top of the graph
 const TIMES = [0, 0.5, 1, 1.5, 2]; // s, evenly spaced
 
-const CHART_HEIGHT = 360; // CSS pixels
+const PATH_HEIGHT = 360; // CSS pixels
+const BARS_HEIGHT = 240;
+const CHART_HEIGHT = PATH_HEIGHT + BARS_HEIGHT;
+const BAR_LIMIT = 30;    // J·s, the fixed scale in each direction
+const BAR_REACH = 82;    // CSS pixels from zero to BAR_LIMIT
+const BAR_ZERO = PATH_HEIGHT + 128;
+const KINETIC_COLOR = "#b45309";
+const POTENTIAL_COLOR = "#15803d";
 const MARGIN = { top: 28, right: 20, bottom: 52, left: 48 };
 const HANDLE_SIZE = 44; // large enough to grab with a finger
 
 // Each segment has one speed. Gravity's potential energy changes linearly along
 // it, so its average height gives the exact total.
-function score(heights) {
+function sliceScores(heights) {
+    return heights.slice(1).map((end, i) => {
+        const dt = TIMES[i + 1] - TIMES[i];
+        const speed = (end - heights[i]) / dt;
+        const averageHeight = (end + heights[i]) / 2;
+        return {
+            kinetic: 0.5 * MASS * speed ** 2 * dt,
+            potential: MASS * GRAVITY * averageHeight * dt,
+        };
+    });
+}
+
+function score(slices) {
     let kinetic = 0;
     let potential = 0;
-    for (let i = 1; i < heights.length; i++) {
-        const dt = TIMES[i] - TIMES[i - 1];
-        const speed = (heights[i] - heights[i - 1]) / dt;
-        const averageHeight = (heights[i] + heights[i - 1]) / 2;
-        kinetic += 0.5 * MASS * speed ** 2 * dt;
-        potential += MASS * GRAVITY * averageHeight * dt;
+    for (const slice of slices) {
+        kinetic += slice.kinetic;
+        potential += slice.potential;
     }
     return { kinetic, potential, action: kinetic - potential };
 }
@@ -76,19 +93,19 @@ export default function mount(el, options = {}) {
         fontVariantNumeric: "tabular-nums",
     }, root);
 
-    function createValue(label) {
+    function createValue(label, color = "inherit") {
         const box = createElement("div", {}, readout);
         createElement("div", { fontSize: "0.875rem", color: "#666" }, box)
             .textContent = label;
-        const value = createElement("div", { fontSize: "1.5rem" }, box);
+        const value = createElement("div", { fontSize: "1.5rem", color }, box);
         createElement("div", { fontSize: "0.75rem", color: "#666" }, box)
             .textContent = "J·s";
         return value;
     }
 
-    const kineticValue = createValue("kinetic");
-    const potentialValue = createValue("height");
-    const actionValue = createValue("action = kinetic − height");
+    const kineticValue = createValue("kinetic", KINETIC_COLOR);
+    const potentialValue = createValue("potential", POTENTIAL_COLOR);
+    const actionValue = createValue("action = kinetic − potential");
 
     function toX(time) {
         const plotWidth = width - MARGIN.left - MARGIN.right;
@@ -96,12 +113,12 @@ export default function mount(el, options = {}) {
     }
 
     function toY(metres) {
-        const plotHeight = CHART_HEIGHT - MARGIN.top - MARGIN.bottom;
+        const plotHeight = PATH_HEIGHT - MARGIN.top - MARGIN.bottom;
         return MARGIN.top + (1 - metres / MAX_HEIGHT) * plotHeight;
     }
 
     function toHeight(y) {
-        const plotHeight = CHART_HEIGHT - MARGIN.top - MARGIN.bottom;
+        const plotHeight = PATH_HEIGHT - MARGIN.top - MARGIN.bottom;
         return (1 - (y - MARGIN.top) / plotHeight) * MAX_HEIGHT;
     }
 
@@ -162,6 +179,73 @@ export default function mount(el, options = {}) {
         }
     }
 
+    // direction is -1 for bars pointing up and 1 for bars pointing down.
+    function drawBar(centre, barWidth, value, direction, color) {
+        const length = (Math.min(value, BAR_LIMIT) / BAR_LIMIT) * BAR_REACH;
+        const end = BAR_ZERO + direction * length;
+        context.fillStyle = color;
+        context.fillRect(
+            centre - barWidth / 2, Math.min(BAR_ZERO, end), barWidth, length);
+
+        if (value <= BAR_LIMIT) return;
+
+        // The bar is cut off: add an arrow past its end and show its value.
+        const base = end + direction * 3;
+        context.beginPath();
+        context.moveTo(centre - 8, base);
+        context.lineTo(centre + 8, base);
+        context.lineTo(centre, base + direction * 9);
+        context.fill();
+
+        context.fillStyle = "#fff";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(format(value), centre, end - direction * 10);
+    }
+
+    function drawBars(slices) {
+        context.font = "13px system-ui, sans-serif";
+        context.lineWidth = 1;
+
+        context.textAlign = "right";
+        context.textBaseline = "middle";
+        for (let value = -BAR_LIMIT; value <= BAR_LIMIT; value += 10) {
+            const y = BAR_ZERO - (value / BAR_LIMIT) * BAR_REACH;
+            context.strokeStyle = "#e5e5e5";
+            line(toX(0), y, toX(DURATION), y);
+            context.fillStyle = "#666";
+            // Both directions are amounts, so neither side is labelled negative.
+            context.fillText(Math.abs(value), toX(0) - 8, y);
+        }
+
+        // Dividers line each slice up with its segment of the path.
+        context.strokeStyle = "#e5e5e5";
+        for (const time of TIMES) {
+            line(toX(time), BAR_ZERO - BAR_REACH, toX(time), BAR_ZERO + BAR_REACH);
+        }
+
+        slices.forEach(({ kinetic, potential }, i) => {
+            const left = toX(TIMES[i]);
+            const right = toX(TIMES[i + 1]);
+            const centre = (left + right) / 2;
+            const barWidth = (right - left) * 0.65;
+            drawBar(centre, barWidth, kinetic, -1, KINETIC_COLOR);
+            drawBar(centre, barWidth, potential, 1, POTENTIAL_COLOR);
+        });
+
+        context.strokeStyle = "#666";
+        line(toX(0), BAR_ZERO, toX(DURATION), BAR_ZERO);
+
+        context.textAlign = "left";
+        context.textBaseline = "middle";
+        context.fillStyle = "#666";
+        context.fillText("each time slice (J·s)", 4, PATH_HEIGHT + 12);
+        context.fillStyle = KINETIC_COLOR;
+        context.fillText("↑ kinetic", 4, PATH_HEIGHT + 30);
+        context.fillStyle = POTENTIAL_COLOR;
+        context.fillText("↓ potential", 4, BAR_ZERO + BAR_REACH + 20);
+    }
+
     function draw() {
         if (width === 0) return;
         context.clearRect(0, 0, width, CHART_HEIGHT);
@@ -173,7 +257,10 @@ export default function mount(el, options = {}) {
             element.style.top = `${toY(heights[index]) - HANDLE_SIZE / 2}px`;
         }
 
-        const { kinetic, potential, action } = score(heights);
+        const slices = sliceScores(heights);
+        drawBars(slices);
+
+        const { kinetic, potential, action } = score(slices);
         kineticValue.textContent = format(kinetic);
         potentialValue.textContent = format(potential);
         actionValue.textContent = format(action);

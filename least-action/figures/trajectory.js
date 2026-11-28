@@ -13,8 +13,9 @@ import {
     MAX_HEIGHT, TRAJECTORY_GRAPH, createScales, drawTrajectoryGraph,
 } from "./trajectory-graph.js";
 
-const TIMES = [0, 0.5, 1, 1.5, 2]; // s: the start, movable points and end
-const DURATION = TIMES.at(-1);     // s
+// s: the start, the movable points and the end
+const TIMES = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+const DURATION = TIMES.at(-1); // s
 
 // CSS pixels. The bar graph goes below the trajectory graph.
 const CANVAS_HEIGHT = TRAJECTORY_GRAPH.height + BAR_GRAPH.height;
@@ -84,6 +85,12 @@ export default function mount(container, options = {}) {
 
     function positionHandles() {
         for (const { element, index } of handles) {
+            // Don't let grab areas overlap when the points are close together.
+            const gap = scales.toX(
+                Math.min(
+                    TIMES[index] - TIMES[index - 1],
+                    TIMES[index + 1] - TIMES[index])) - scales.toX(0);
+            element.style.maxWidth = `${gap}px`;
             element.style.left = `${scales.toX(TIMES[index])}px`;
             element.style.top = `${scales.toY(heights[index])}px`;
         }

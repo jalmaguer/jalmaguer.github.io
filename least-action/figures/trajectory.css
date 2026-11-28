@@ -16,8 +16,9 @@
     width: 100%;
 }
 
-/* An invisible circle over each movable point, large enough to grab with a
-   finger. The handles are the only parts that block touch scrolling. */
+/* An invisible grab area over each movable point, sized for a finger. When the
+   points are close together, trajectory.js narrows it so that neighbours don't
+   overlap. The handles are the only parts that block touch scrolling. */
 .trajectory-handle {
     position: absolute;
     width: 44px;

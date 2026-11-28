@@ -1,9 +1,7 @@
 // The bars showing what each time slice adds to the action: kinetic bars point
 // up and potential bars point down.
 
-import {
-    FONT, TEXT_INSET, TICK_GAP, drawLine, formatValue,
-} from "./drawing.js";
+import { FONT, TEXT_INSET, TICK_GAP, drawLine } from "./drawing.js";
 
 const BAR_LIMIT = 30; // J·s, the fixed scale in each direction
 
@@ -21,6 +19,7 @@ export const BAR_GRAPH = {
 // Marks a bar that is cut off.
 const ARROW = { gap: 3, halfWidth: 8, length: 9 };
 const CUT_OFF_VALUE_INSET = 10; // from the end of the bar to the value's centre
+const CUT_OFF_VALUE_PADDING = 1; // on each side of the value, inside the bar
 
 // Canvas positions for a bar graph whose top edge is at the given y.
 function gridPositions(top) {
@@ -57,6 +56,20 @@ function drawGrid(context, scales, times, { gridTop, zero, gridBottom }) {
     }
 }
 
+// Writes a whole number centred at (x, y), shrinking the text if needed to fit.
+function drawFittedValue(context, value, x, y, maxWidth) {
+    const text = String(Math.round(value));
+    context.save(); // so that a smaller font doesn't affect later text
+    context.fillStyle = "#fff";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.font = FONT;
+    const scale = Math.min(1, maxWidth / context.measureText(text).width);
+    context.font = FONT.replace(/[\d.]+px/, (size) => `${parseFloat(size) * scale}px`);
+    context.fillText(text, x, y);
+    context.restore();
+}
+
 // direction is -1 for bars pointing up and 1 for bars pointing down.
 function drawBar(context, { centre, zero, width, value, direction, color }) {
     const length = (Math.min(value, BAR_LIMIT) / BAR_LIMIT) * BAR_GRAPH.reach;
@@ -74,11 +87,9 @@ function drawBar(context, { centre, zero, width, value, direction, color }) {
     context.lineTo(centre, base + direction * ARROW.length);
     context.fill();
 
-    context.fillStyle = "#fff";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText(
-        formatValue(value), centre, end - direction * CUT_OFF_VALUE_INSET);
+    drawFittedValue(
+        context, value, centre, end - direction * CUT_OFF_VALUE_INSET,
+        width - 2 * CUT_OFF_VALUE_PADDING);
 }
 
 function drawSliceBars(context, { scales, times, slices, colors, zero }) {

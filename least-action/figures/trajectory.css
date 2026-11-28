@@ -1,35 +1,35 @@
-/* Styles for the path figure (path.js). Class names start with "path-" so they
-   don't clash with other styles on the page. */
+/* Styles for the trajectory figure (trajectory.js). Class names start with
+   "trajectory-" so they don't clash with other styles on the page. */
 
-.path-root {
+.trajectory-root {
     /* Used by both the totals here and the bars drawn on the canvas. */
-    --path-kinetic: #b45309;
-    --path-potential: #15803d;
+    --trajectory-kinetic: #b45309;
+    --trajectory-potential: #15803d;
 }
 
-.path-chart {
+.trajectory-chart {
     position: relative;
 }
 
-.path-chart canvas {
+.trajectory-chart canvas {
     display: block;
     width: 100%;
 }
 
 /* An invisible circle over each movable point, large enough to grab with a
    finger. The handles are the only parts that block touch scrolling. */
-.path-handle {
+.trajectory-handle {
     position: absolute;
     width: 44px;
     height: 44px;
     border-radius: 50%;
     cursor: ns-resize;
     touch-action: none;
-    /* Centre the handle on the position set by path.js. */
+    /* Centre the handle on the position set by trajectory.js. */
     transform: translate(-50%, -50%);
 }
 
-.path-readout {
+.trajectory-readout {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 0.5rem;
@@ -37,24 +37,24 @@
     font-variant-numeric: tabular-nums;
 }
 
-.path-label {
+.trajectory-label {
     color: #666;
     font-size: 0.875rem;
 }
 
-.path-value {
+.trajectory-value {
     font-size: 1.5rem;
 }
 
-.path-unit {
+.trajectory-unit {
     color: #666;
     font-size: 0.75rem;
 }
 
-.path-kinetic {
-    color: var(--path-kinetic);
+.trajectory-kinetic {
+    color: var(--trajectory-kinetic);
 }
 
-.path-potential {
-    color: var(--path-potential);
+.trajectory-potential {
+    color: var(--trajectory-potential);
 }

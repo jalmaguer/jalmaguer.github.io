@@ -1,3 +1,3 @@
-import path from "./figures/path.js";
+import trajectory from "./figures/trajectory.js";
 
-path(document.querySelector("#path-figure"));
+trajectory(document.querySelector("#trajectory-figure"));

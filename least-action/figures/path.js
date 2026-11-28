@@ -1,6 +1,7 @@
 // A thrown ball's height over time, drawn as straight segments.
 // The end points are fixed on the ground; the reader drags the ones between.
 // Bars underneath show what each time slice adds to the action.
+// The page must also load path.css.
 
 const MASS = 1;        // kg
 const GRAVITY = 9.8;   // m/s²
@@ -14,10 +15,30 @@ const CHART_HEIGHT = PATH_HEIGHT + BARS_HEIGHT;
 const BAR_LIMIT = 30;    // J·s, the fixed scale in each direction
 const BAR_REACH = 82;    // CSS pixels from zero to BAR_LIMIT
 const BAR_ZERO = PATH_HEIGHT + 128;
-const KINETIC_COLOR = "#b45309";
-const POTENTIAL_COLOR = "#15803d";
 const MARGIN = { top: 28, right: 20, bottom: 52, left: 48 };
-const HANDLE_SIZE = 44; // large enough to grab with a finger
+
+const TEMPLATE = `
+    <div class="path-chart">
+        <canvas></canvas>
+    </div>
+    <div class="path-readout">
+        <div>
+            <div class="path-label">kinetic</div>
+            <div class="path-value path-kinetic" data-value="kinetic"></div>
+            <div class="path-unit">J·s</div>
+        </div>
+        <div>
+            <div class="path-label">potential</div>
+            <div class="path-value path-potential" data-value="potential"></div>
+            <div class="path-unit">J·s</div>
+        </div>
+        <div>
+            <div class="path-label">action = kinetic − potential</div>
+            <div class="path-value" data-value="action"></div>
+            <div class="path-unit">J·s</div>
+        </div>
+    </div>
+`;
 
 // Each segment has one speed. Gravity's potential energy changes linearly along
 // it, so its average height gives the exact total.
@@ -49,63 +70,35 @@ function format(value) {
     return rounded.toFixed(1).replace("-", "−");
 }
 
-function createElement(tag, style, parent) {
-    const element = document.createElement(tag);
-    Object.assign(element.style, style);
-    parent.append(element);
-    return element;
-}
-
 export default function mount(el, options = {}) {
     // One height per time, including the two fixed ends.
     const heights = TIMES.map(() => 0);
     options.heights?.forEach((value, i) => { heights[i + 1] = value; });
     let width = 0;
 
-    const root = createElement("div", {}, el);
-    const chart = createElement("div", { position: "relative" }, root);
-    const canvas = createElement("canvas", {
-        display: "block",
-        width: "100%",
-        height: `${CHART_HEIGHT}px`,
-    }, chart);
+    const root = document.createElement("div");
+    root.className = "path-root";
+    root.innerHTML = TEMPLATE;
+    el.append(root);
+
+    // Look only inside this figure, so that a page can hold more than one.
+    const chart = root.querySelector(".path-chart");
+    const canvas = root.querySelector("canvas");
+    canvas.style.height = `${CHART_HEIGHT}px`; // must match the drawing code
     const context = canvas.getContext("2d");
 
-    // The handles are the only parts that block touch scrolling.
+    const kineticValue = root.querySelector('[data-value="kinetic"]');
+    const potentialValue = root.querySelector('[data-value="potential"]');
+    const actionValue = root.querySelector('[data-value="action"]');
+
+    // There is one handle per movable point, so these depend on TIMES.
     const handles = TIMES.slice(1, -1).map((time, i) => {
-        const element = createElement("div", {
-            position: "absolute",
-            width: `${HANDLE_SIZE}px`,
-            height: `${HANDLE_SIZE}px`,
-            borderRadius: "50%",
-            cursor: "ns-resize",
-            touchAction: "none",
-        }, chart);
+        const element = document.createElement("div");
+        element.className = "path-handle";
+        chart.append(element);
         // grabOffset is set while this handle is being dragged.
         return { element, index: i + 1, grabOffset: null };
     });
-
-    const readout = createElement("div", {
-        display: "grid",
-        gridTemplateColumns: "repeat(3, 1fr)",
-        gap: "0.5rem",
-        textAlign: "center",
-        fontVariantNumeric: "tabular-nums",
-    }, root);
-
-    function createValue(label, color = "inherit") {
-        const box = createElement("div", {}, readout);
-        createElement("div", { fontSize: "0.875rem", color: "#666" }, box)
-            .textContent = label;
-        const value = createElement("div", { fontSize: "1.5rem", color }, box);
-        createElement("div", { fontSize: "0.75rem", color: "#666" }, box)
-            .textContent = "J·s";
-        return value;
-    }
-
-    const kineticValue = createValue("kinetic", KINETIC_COLOR);
-    const potentialValue = createValue("potential", POTENTIAL_COLOR);
-    const actionValue = createValue("action = kinetic − potential");
 
     function toX(time) {
         const plotWidth = width - MARGIN.left - MARGIN.right;
@@ -204,6 +197,11 @@ export default function mount(el, options = {}) {
     }
 
     function drawBars(slices) {
+        // The colours are defined in path.css.
+        const styles = getComputedStyle(root);
+        const kineticColor = styles.getPropertyValue("--path-kinetic");
+        const potentialColor = styles.getPropertyValue("--path-potential");
+
         context.font = "13px system-ui, sans-serif";
         context.lineWidth = 1;
 
@@ -229,8 +227,8 @@ export default function mount(el, options = {}) {
             const right = toX(TIMES[i + 1]);
             const centre = (left + right) / 2;
             const barWidth = (right - left) * 0.65;
-            drawBar(centre, barWidth, kinetic, -1, KINETIC_COLOR);
-            drawBar(centre, barWidth, potential, 1, POTENTIAL_COLOR);
+            drawBar(centre, barWidth, kinetic, -1, kineticColor);
+            drawBar(centre, barWidth, potential, 1, potentialColor);
         });
 
         context.strokeStyle = "#666";
@@ -240,9 +238,9 @@ export default function mount(el, options = {}) {
         context.textBaseline = "middle";
         context.fillStyle = "#666";
         context.fillText("each time slice (J·s)", 4, PATH_HEIGHT + 12);
-        context.fillStyle = KINETIC_COLOR;
+        context.fillStyle = kineticColor;
         context.fillText("↑ kinetic", 4, PATH_HEIGHT + 30);
-        context.fillStyle = POTENTIAL_COLOR;
+        context.fillStyle = potentialColor;
         context.fillText("↓ potential", 4, BAR_ZERO + BAR_REACH + 20);
     }
 
@@ -253,8 +251,8 @@ export default function mount(el, options = {}) {
         drawPath();
 
         for (const { element, index } of handles) {
-            element.style.left = `${toX(TIMES[index]) - HANDLE_SIZE / 2}px`;
-            element.style.top = `${toY(heights[index]) - HANDLE_SIZE / 2}px`;
+            element.style.left = `${toX(TIMES[index])}px`;
+            element.style.top = `${toY(heights[index])}px`;
         }
 
         const slices = sliceScores(heights);
